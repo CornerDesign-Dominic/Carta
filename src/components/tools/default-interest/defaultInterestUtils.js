@@ -58,12 +58,16 @@ export function calculateDefaultInterest(calculation) {
     return invalid('Das Zahlungs- oder Berechnungsdatum darf nicht vor dem Verzugsbeginn liegen.');
   }
 
-  const interestPeriods = calculation.rateOption === 'custom'
-    ? createCustomInterestPeriods({ amount, endDate, interestRate: customInterestRate, startDate })
+  const { periods: interestPeriods, uncoveredDate } = calculation.rateOption === 'custom'
+    ? { periods: createCustomInterestPeriods({ amount, endDate, interestRate: customInterestRate, startDate }) }
     : createStatutoryInterestPeriods({ amount, endDate, rateOption: calculation.rateOption, startDate });
 
-  if (!interestPeriods) {
-    return invalid('Historische Basiszinssätze sind erst ab dem 01.01.2002 hinterlegt.');
+  if (uncoveredDate) {
+    if (uncoveredDate < '2002-01-01') {
+      return invalid('Historische Basiszinssätze sind erst ab dem 01.01.2002 hinterlegt.');
+    }
+    const displayDate = uncoveredDate.split('-').reverse().join('.');
+    return invalid(`Für den Zeitraum ab ${displayDate} ist kein amtlicher Basiszinssatz hinterlegt.`);
   }
 
   const interestAmount = interestPeriods.reduce((sum, period) => sum + period.interestAmount, 0);
@@ -119,13 +123,18 @@ function createStatutoryInterestPeriods({ amount, endDate, rateOption, startDate
     const baseRateEntry = getBaseRateEntryForDate(cursor);
 
     if (!baseRateEntry) {
-      return null;
+      return { uncoveredDate: formatDateValue(cursor) };
     }
 
     const nextRateStart = getNextBaseRateStartDate(cursor);
-    const periodEnd = nextRateStart && nextRateStart.getTime() < endDate.getTime()
-      ? nextRateStart
-      : endDate;
+    // validTo includes the last covered day; payment/end date is exclusive.
+    const coverageEnd = parseDate(baseRateEntry.validTo);
+    coverageEnd.setDate(coverageEnd.getDate() + 1);
+    const periodEnd = new Date(Math.min(
+      endDate.getTime(),
+      coverageEnd.getTime(),
+      nextRateStart?.getTime() ?? Infinity,
+    ));
     const days = getDateDifferenceInDays(cursor, periodEnd);
     const interestRate = rateOption === 'business'
       ? baseRateEntry.businessDefaultRate
@@ -147,7 +156,7 @@ function createStatutoryInterestPeriods({ amount, endDate, rateOption, startDate
     const baseRateEntry = getBaseRateEntryForDate(startDate);
 
     if (!baseRateEntry) {
-      return null;
+      return { uncoveredDate: formatDateValue(startDate) };
     }
 
     periods.push({
@@ -162,7 +171,7 @@ function createStatutoryInterestPeriods({ amount, endDate, rateOption, startDate
     });
   }
 
-  return periods;
+  return { periods };
 }
 
 function getBaseRateEntryForDate(date) {
