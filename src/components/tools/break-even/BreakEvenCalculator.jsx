@@ -25,18 +25,8 @@ export default function BreakEvenCalculator() {
     }));
   }
 
-  function handleNumberChange(field, { optional = false } = {}) {
-    return (event) => {
-      const nextValue = event.target.value;
-
-      if (
-        nextValue === ''
-        || /^-?\d*(?:[,.]\d*)?$/.test(nextValue)
-        || (optional && nextValue.trim() === '')
-      ) {
-        updateCalculation(field, nextValue);
-      }
-    };
+  function handleNumberChange(field) {
+    return (event) => updateCalculation(field, event.target.value);
   }
 
   function PeriodSwitch({ ariaLabel, field, value }) {
@@ -124,7 +114,7 @@ export default function BreakEvenCalculator() {
                       type="text"
                       placeholder="optional"
                       value={calculation.capacity}
-                      onChange={handleNumberChange('capacity', { optional: true })}
+                      onChange={handleNumberChange('capacity')}
                     />
                   </label>
 
