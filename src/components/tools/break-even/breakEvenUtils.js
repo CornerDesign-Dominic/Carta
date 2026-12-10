@@ -33,15 +33,19 @@ export function createBreakEvenCalculation() {
 }
 
 export function calculateBreakEven(calculation) {
-  const fixedCosts = parsePositiveNumber(calculation.fixedCosts);
-  const pricePerUnit = parsePositiveNumber(calculation.pricePerUnit);
-  const variableCostPerUnit = parsePositiveNumber(calculation.variableCostPerUnit);
-  const capacity = parseOptionalPositiveNumber(calculation.capacity);
+  const fixedCosts = parseNumber(calculation.fixedCosts);
+  const pricePerUnit = parseNumber(calculation.pricePerUnit);
+  const variableCostPerUnit = parseNumber(calculation.variableCostPerUnit);
+  const capacity = parseNumber(calculation.capacity);
   const fixedCostPeriod = normalizePeriod(calculation.fixedCostPeriod);
   const capacityPeriod = normalizePeriod(calculation.capacityPeriod);
 
   function invalid(message = 'Bitte fülle alle Pflichtfelder mit gültigen Werten aus.') {
     return { status: 'invalid', message };
+  }
+
+  if ([fixedCosts, pricePerUnit, variableCostPerUnit, capacity].some(Number.isNaN)) {
+    return invalid('Bitte gib die Zahl eindeutig ein, zum Beispiel 1234, 8,99 oder 8.99.');
   }
 
   if (fixedCosts === null || pricePerUnit === null || variableCostPerUnit === null) {
@@ -60,7 +64,7 @@ export function calculateBreakEven(calculation) {
     return invalid('Variable Kosten pro Einheit dürfen nicht negativ sein.');
   }
 
-  if (capacity === 'invalid') {
+  if (capacity !== null && capacity <= 0) {
     return invalid('Die Kapazität muss größer als 0 sein, wenn du sie angibst.');
   }
 
@@ -132,30 +136,30 @@ function normalizePeriod(value) {
   return value === 'yearly' ? 'yearly' : 'monthly';
 }
 
-function parsePositiveNumber(value) {
-  if (String(value).trim() === '') {
+function parseNumber(value) {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : Number.NaN;
+  }
+
+  const input = String(value ?? '').trim();
+  if (input === '') {
     return null;
   }
 
-  const parsed = Number.parseFloat(String(value).replace(/\./g, '').replace(',', '.'));
-
-  if (!Number.isFinite(parsed)) {
-    return null;
+  let normalized;
+  if (/^-?[1-9]\d{0,2}(?:\.\d{3})+,\d+$/.test(input)
+    || /^-?[1-9]\d{0,2}(?:\.\d{3}){2,}$/.test(input)) {
+    // The comma or repeated groups make German thousands separators unambiguous.
+    normalized = input.replace(/\./g, '').replace(',', '.');
+  } else if (/^-?[1-9]\d{0,2}\.\d{3}$/.test(input)) {
+    // A single group such as "1.234" could mean 1234 or 1.234.
+    return Number.NaN;
+  } else if (/^-?(?:\d+(?:[,.]\d+)?|[,.]\d+)$/.test(input)) {
+    normalized = input.replace(',', '.');
+  } else {
+    return Number.NaN;
   }
 
-  return parsed;
-}
-
-function parseOptionalPositiveNumber(value) {
-  if (String(value).trim() === '') {
-    return null;
-  }
-
-  const parsed = parsePositiveNumber(value);
-
-  if (parsed === null || parsed <= 0) {
-    return 'invalid';
-  }
-
-  return parsed;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
