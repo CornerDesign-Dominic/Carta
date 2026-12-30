@@ -4,6 +4,9 @@
 export const baseInterestRateSourceUrl =
   'https://www.bundesbank.de/de/bundesbank/organisation/agb-und-regelungen/basiszinssatz-607820';
 
+// Publication date of the last data update, not the effective date of the latest rate.
+export const baseInterestRatesUpdatedAt = '2026-12-22';
+
 const baseInterestRatePeriods = [
   { validFrom: '2002-01-01', validTo: '2002-06-30', baseRate: 2.57, businessSurcharge: 8 },
   { validFrom: '2002-07-01', validTo: '2002-12-31', baseRate: 2.47, businessSurcharge: 8 },
@@ -56,6 +59,7 @@ const baseInterestRatePeriods = [
   { validFrom: '2025-07-01', validTo: '2025-12-31', baseRate: 1.27, businessSurcharge: 9 },
   { validFrom: '2026-01-01', validTo: '2026-06-30', baseRate: 1.27, businessSurcharge: 9 },
   { validFrom: '2026-07-01', validTo: '2026-12-31', baseRate: 1.52, businessSurcharge: 9 },
+  { validFrom: '2027-01-01', validTo: '2027-06-30', baseRate: 2.02, businessSurcharge: 9 },
 ];
 
 export const baseInterestRates = baseInterestRatePeriods.map((period) => ({
@@ -66,4 +70,13 @@ export const baseInterestRates = baseInterestRatePeriods.map((period) => ({
   businessDefaultRate: period.baseRate + period.businessSurcharge,
 }));
 
-export const currentBaseInterestRate = baseInterestRates.at(-1).baseRate;
+// The German legal rate changes at midnight in Germany, regardless of the runtime timezone.
+export function baseInterestRateOn(date = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date).map(({ type, value }) => [type, value]));
+  const day = [parts.year, parts.month, parts.day].join('-');
+  return baseInterestRates.find(({ validFrom, validTo }) => validFrom <= day && day <= validTo)?.baseRate ?? null;
+}
+
+export const currentBaseInterestRate = baseInterestRateOn();
