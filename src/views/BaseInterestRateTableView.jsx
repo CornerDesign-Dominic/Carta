@@ -1,6 +1,7 @@
 import {
   baseInterestRates,
   baseInterestRateSourceUrl,
+  baseInterestRatesUpdatedAt,
 } from '../components/tools/lateInterest/baseInterestRates.js';
 import { formatPercent } from '../components/tools/default-interest/defaultInterestUtils.js';
 
@@ -11,7 +12,7 @@ function formatDate(value) {
 
 export default function BaseInterestRateTableView() {
   const sortedRates = [...baseInterestRates].reverse();
-  const lastUpdated = sortedRates[0]?.validFrom;
+  const lastUpdated = baseInterestRatesUpdatedAt;
 
   return (
     <main className="tools-info-page">
